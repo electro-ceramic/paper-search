@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>고려대 교외접속 논문 검색</title>
+<meta name="theme-color" content="#8b0029">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="논문 검색">
+<style>
+  :root {
+    --crimson: #8b0029;
+    --crimson-dark: #6d0020;
+    --bg: #f6f5f3;
+    --card: #ffffff;
+    --text: #1f1f1f;
+    --muted: #6b6b6b;
+    --line: #e3e0db;
+    --oa: #1a7f4b;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Segoe UI", sans-serif;
+    font-size: 15px; line-height: 1.55;
+  }
+  header {
+    background: var(--crimson); color: #fff;
+    padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 14px calc(16px + env(safe-area-inset-left));
+    position: sticky; top: 0; z-index: 5;
+  }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  header h1 { margin: 0; font-size: 17px; font-weight: 700; }
+  header a.login {
+    color: #fff; text-decoration: none; border: 1px solid rgba(255,255,255,.6);
+    padding: 8px 12px; border-radius: 6px; font-size: 13px; white-space: nowrap;
+  }
+  header a.login:active { background: rgba(255,255,255,.15); }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  main {
+    padding: 14px calc(14px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+  }
+  form.search { display: flex; gap: 8px; flex-wrap: wrap; }
+  /* 글자 크기 16px 미만이면 아이폰이 입력할 때 화면을 확대하므로 16px로 맞춘다. */
+  form.search input[type=text] {
+    flex: 1 1 100%; padding: 12px 14px; font-size: 16px; border: 1px solid var(--line);
+    border-radius: 8px; background: #fff; min-width: 0; -webkit-appearance: none; appearance: none;
+  }
+  form.search input[type=text]:focus { outline: 2px solid var(--crimson); border-color: transparent; }
+  button, a.btn {
+    font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line);
+    background: #fff; color: var(--text); padding: 10px 14px; font-size: 14px;
+    text-decoration: none; display: inline-block; min-height: 42px; text-align: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button.primary, a.btn.primary { background: var(--crimson); border-color: var(--crimson); color: #fff; font-weight: 600; }
+  button.primary:active, a.btn.primary:active { background: var(--crimson-dark); }
+  form.search button { flex: 1; padding: 12px 14px; font-size: 15px; }
+  form.search button.primary { flex: 2; }
+  .options { display: flex; gap: 10px 14px; flex-wrap: wrap; align-items: center; margin: 12px 0 4px; color: var(--muted); font-size: 13.5px; }
+  .options select, .options input[type=number] {
+    font: inherit; font-size: 16px; padding: 6px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--text);
+  }
+  .options input[type=number] { width: 84px; }
+  .options input[type=checkbox] { width: 18px; height: 18px; vertical-align: -3px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+  .direct {
+    margin: 14px 0 0; padding: 12px 14px; background: #fff; border: 1px solid var(--crimson);
+    border-radius: 8px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  }
+  .direct span { word-break: break-all; font-size: 13.5px; }
+  #status { margin: 18px 0 10px; color: var(--muted); font-size: 13.5px; }
+  #status.error { color: #b00020; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+  .card h2 { margin: 0 0 4px; font-size: 16px; line-height: 1.4; word-break: break-word; }
+  .meta { color: var(--muted); font-size: 13.5px; }
+  .meta .journal { font-style: italic; }
+  .badge { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--oa); color: var(--oa); margin-left: 6px; vertical-align: 2px; }
+  .abstract { margin: 8px 0 0; font-size: 13.5px; color: #333; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .abstract.open { display: block; }
+  .more { background: none; border: none; padding: 6px 0; min-height: 0; color: var(--crimson); font-size: 13px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .actions a.btn.primary { flex: 1 1 100%; }
+  .actions a.btn, .actions button { flex: 1 1 auto; }
+  .pager { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 20px 0 30px; color: var(--muted); font-size: 13.5px; }
+  .pager button:disabled { opacity: .4; cursor: default; }
+  .guide { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-top: 20px; font-size: 14px; }
+  .guide h3 { margin: 0 0 6px; font-size: 15px; }
+  .guide ol { margin: 0; padding-left: 20px; }
+  .guide li { margin: 4px 0; }
+  .guide summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+  @media (min-width: 700px) {
+    form.search { flex-wrap: nowrap; }
+    form.search input[type=text] { flex: 1; }
+    form.search button, form.search button.primary { flex: 0 0 auto; padding: 12px 22px; }
+    .actions a.btn.primary, .actions a.btn, .actions button { flex: 0 0 auto; }
+  }
+  header a.login.ok { background: #fff; border-color: #fff; color: var(--oa); font-weight: 700; }
+  button.ok { color: var(--oa); border-color: var(--oa); font-weight: 600; }
+  .keystate { font-size: 13px; margin: 8px 0 0; color: var(--muted); }
+  .keystate.ok { color: var(--oa); font-weight: 600; }
+  .keystate.bad { color: #b00020; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>고려대 교외접속 논문 검색</h1>
+    <a class="login" id="loginTop" href="https://oca.korea.ac.kr/link.n2s?url=https://www.nature.com" target="_blank" rel="noopener">고려대 인증하기</a>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+  <div class="direct" id="authBanner" hidden>
+    <span id="authMsgA"><b>먼저 한 번 인증하세요.</b> 본인 포털 계정으로 로그인해 두면, 이후에는 검색 결과를 눌러도 로그인을 다시 묻지 않습니다.</span>
+    <span id="authMsgB" hidden><b>로그인을 마치셨나요?</b> 마쳤으면 <b>로그인 완료</b>를 눌러 주세요. 로그인 여부는 고려대 서버만 알 수 있어서 직접 확인을 받습니다.</span>
+    <button type="button" class="primary" id="authDone" hidden>로그인 완료</button>
+    <a class="btn primary" id="loginBanner" href="https://oca.korea.ac.kr/link.n2s?url=https://www.nature.com" target="_blank" rel="noopener">고려대 인증하기</a>
+  </div>
+  <form class="search" id="form" style="margin-top:14px">
+    <input type="text" id="q" placeholder="검색어, DOI, 또는 논문 주소(URL)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" inputmode="search">
+    <button class="primary" type="submit">검색</button>
+    <button type="button" id="scholar" title="같은 검색어를 Google Scholar에서 엽니다">Google Scholar</button>
+  </form>
+  <div class="options">
+    <label>정렬
+      <select id="sort">
+        <option value="relevance">관련도순</option>
+        <option value="recent">최신순</option>
+        <option value="cited">인용순</option>
+      </select>
+    </label>
+    <label>범위
+      <select id="scope">
+        <option value="all">제목·초록·본문</option>
+        <option value="ta">제목·초록만</option>
+      </select>
+    </label>
+    <label>연도 <input type="number" id="from" placeholder="시작" min="1800" max="2100" inputmode="numeric"> ~ <input type="number" id="to" placeholder="끝" min="1800" max="2100" inputmode="numeric"></label>
+    <label><input type="checkbox" id="oa"> 오픈액세스만</label>
+  </div>
+  <p class="hint">키워드를 <b>/</b> 로 나누면 모든 키워드가 들어간 논문만 찾습니다. 예: <code>perovskite / stability / tin</code></p>
+
+  <div id="direct"></div>
+  <div id="status"></div>
+  <div id="results"></div>
+  <div class="pager" id="pager" hidden>
+    <button id="prev" type="button">← 이전</button>
+    <span id="pageinfo"></span>
+    <button id="next" type="button">다음 →</button>
+  </div>
+
+  <div class="guide" id="guide">
+    <h3>사용 방법</h3>
+    <ol>
+      <li>검색어를 입력해 논문을 찾습니다. DOI나 논문 주소를 붙여 넣으면 바로 원문으로 갈 수 있습니다.</li>
+      <li><b>원문 보기 (고려대 인증)</b>을 누르면 고려대 도서관 교외접속을 거쳐 출판사 페이지가 열립니다.</li>
+      <li>시작할 때 <b>고려대 인증하기</b>를 눌러 <b>본인 포털 계정</b>으로 한 번 로그인합니다. 로그인이 유지되는 동안 다시 묻지 않습니다.</li>
+      <li><b>Google Scholar</b> 버튼은 같은 검색어를 Google Scholar에서 엽니다.</li>
+    </ol>
+    <p class="hint">인증하기를 누르면 로그인 후 Nature 홈페이지가 열립니다. 로그인 화면을 띄우기 위한 것이니 그 창은 닫아도 됩니다.</p>
+    <h3 style="margin-top:14px">홈 화면에 앱으로 추가하기</h3>
+    <ol>
+      <li><b>안드로이드 (Chrome)</b>: 오른쪽 위 ⋮ 메뉴 → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b></li>
+      <li><b>아이폰 (Safari)</b>: 아래쪽 공유 버튼 → <b>홈 화면에 추가</b></li>
+    </ol>
+    <p class="hint">로그인은 고려대 공식 페이지에서 직접 이루어지며, 이 앱은 아이디와 비밀번호를 받거나 저장하지 않습니다. 고려대가 구독하지 않는 학술지는 인증 후에도 원문이 열리지 않을 수 있습니다.</p>
+  </div>
+
+  <details class="guide" id="settings">
+    <summary>검색 한도 설정 (선택)</summary>
+    <p class="hint">검색은 무료 서비스 OpenAlex를 씁니다. 키 없이는 같은 인터넷(와이파이·통신사 IP)을 쓰는 사람들이 합쳐서 하루 약 100번까지 검색할 수 있습니다. "오늘 검색 한도를 다 썼습니다"가 자주 뜨면 <a href="https://openalex.org/settings/api" target="_blank" rel="noopener">openalex.org</a>에서 무료 키를 받아 아래에 넣으세요. 하루 약 1,000번으로 늘어납니다. 키는 이 기기에만 저장되며, 저장한 뒤에는 화면에 다시 표시하지 않습니다.</p>
+    <div style="display:flex; gap:8px; margin-top:10px">
+      <input type="text" id="apiKey" placeholder="새 OpenAlex API 키 붙여 넣기" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+             style="flex:1; min-width:0; font:inherit; font-size:16px; padding:9px 10px; border:1px solid var(--line); border-radius:8px">
+      <button type="button" id="saveKey">저장</button>
+      <button type="button" id="delKey" hidden>키 삭제</button>
+    </div>
+    <p class="keystate" id="keyState"></p>
+  </details>
+</div>
+</main>
+
+<script>
+const PROXY = "https://oca.korea.ac.kr/link.n2s?url=";
+const OPENALEX = "https://api.openalex.org/works";
+const PER_PAGE = 20;
+const SELECT_FIELDS = [
+  "id", "doi", "display_name", "publication_year", "publication_date", "type",
+  "authorships", "primary_location", "best_oa_location", "open_access",
+  "cited_by_count", "abstract_inverted_index",
+].join(",");
+const SORTS = {
+  relevance: "relevance_score:desc",
+  recent: "publication_date:desc",
+  cited: "cited_by_count:desc",
+};
+const DOI_RE = /10\.\d{4,9}\/\S+/i;
+
+const $ = (id) => document.getElementById(id);
+let state = { q: "", page: 1 };
+
+function proxied(url) { return PROXY + url; }
+function doiUrl(doi) { return "https://doi.org/" + encodeURI(doi); }
+function scholarUrl(query) {
+  return "https://scholar.google.com/scholar?q=" + encodeURIComponent(query);
+}
+
+// ---- 검색 (PC판의 app.py가 하던 일을 화면에서 직접 한다) ----
+
+// OpenAlex의 역색인 형태 초록을 일반 문장으로 되돌린다.
+function rebuildAbstract(inverted) {
+  if (!inverted) return "";
+  const words = [];
+  for (const [word, positions] of Object.entries(inverted)) {
+    for (const pos of positions) words.push([pos, word]);
+  }
+  words.sort((a, b) => a[0] - b[0]);
+  return words.map((w) => w[1]).join(" ");
+}
+
+function simplify(work) {
+  const primary = work.primary_location || {};
+  const source = primary.source || {};
+  const bestOa = work.best_oa_location || {};
+  const oa = work.open_access || {};
+  let doi = work.doi || "";
+  if (doi.toLowerCase().startsWith("https://doi.org/")) doi = doi.slice("https://doi.org/".length);
+  return {
+    title: work.display_name || "(제목 없음)",
+    year: work.publication_year,
+    authors: (work.authorships || []).map((a) => (a.author || {}).display_name).filter(Boolean),
+    journal: source.display_name || "",
+    doi,
+    landing_url: primary.landing_page_url || "",
+    is_oa: Boolean(oa.is_oa),
+    oa_url: bestOa.pdf_url || oa.oa_url || "",
+    cited: work.cited_by_count || 0,
+    abstract: rebuildAbstract(work.abstract_inverted_index),
+  };
+}
+
+async function search(p) {
+  const query = p.q.trim();
+  const page = Math.max(1, p.page || 1);
+  const filters = [];
+  const api = { "per-page": String(PER_PAGE), page: String(page), select: SELECT_FIELDS };
+
+  const doiMatch = query.match(DOI_RE);
+  if (doiMatch) {
+    filters.push("doi:https://doi.org/" + doiMatch[0].replace(/[.,;)]+$/, ""));
+  } else {
+    // "키워드1 / 키워드2" 처럼 슬래시로 나누면 모든 키워드가 들어간 논문만 찾는다.
+    const terms = query.split("/").map((t) => t.replace(/[,|:()"]/g, " ").trim()).filter(Boolean);
+    const cleaned = terms.length > 1 ? terms.map((t) => "(" + t + ")").join(" AND ") : (terms[0] || query);
+    api.sort = SORTS[p.sort] || SORTS.relevance;
+    if (p.scope === "ta") {
+      filters.push("title_and_abstract.search:" + cleaned);
+      if (p.sort !== "recent" && p.sort !== "cited") api.search = cleaned;  // 관련도 점수를 얻기 위해 함께 지정
+    } else {
+      api.search = cleaned;
+    }
+  }
+
+  if (/^\d+$/.test(p.from)) filters.push("publication_year:>" + (parseInt(p.from, 10) - 1));
+  if (/^\d+$/.test(p.to)) filters.push("publication_year:<" + (parseInt(p.to, 10) + 1));
+  if (p.oa) filters.push("is_oa:true");
+  if (filters.length) api.filter = filters.join(",");
+  const key = (localStorage.getItem("oaKey") || "").trim();
+  if (key) api.api_key = key;
+
+  let res;
+  try {
+    res = await fetch(OPENALEX + "?" + new URLSearchParams(api));
+  } catch (e) {
+    throw new Error("검색 서버에 연결하지 못했습니다. 인터넷 연결을 확인하세요.");
+  }
+  if (res.status === 429) throw new Error("오늘 검색 한도를 다 썼습니다. 내일 다시 시도하거나, 맨 아래 '검색 한도 설정'에서 무료 키를 넣으세요.");
+  if ((res.status === 401 || res.status === 403) && key) throw new Error("저장된 OpenAlex 키가 올바르지 않습니다. 맨 아래 '검색 한도 설정'에서 확인하세요.");
+  if (!res.ok) throw new Error("검색 서버 오류 (HTTP " + res.status + ")");
+  const data = await res.json();
+  return {
+    count: (data.meta || {}).count || 0,
+    page,
+    per_page: PER_PAGE,
+    results: (data.results || []).map(simplify),
+  };
+}
+
+// ---- 화면 ----
+
+// 인증 안내: 오늘 인증 버튼을 누른 적이 없으면 맨 위에 안내를 보여 준다.
+// (실제 로그인 여부는 고려대 서버만 알 수 있으므로, 버튼을 누른 날짜만 기억한다.)
+const today = new Date().toDateString();
+// 고려대 인증 상태 확인.
+// 교외접속 프록시를 거쳐 출판사의 작은 그림 파일을 불러 본다. 로그인되어 있으면(또는 교내 인터넷이면)
+// 그림이 오고, 아니면 로그인 안내 페이지가 와서 그림으로 읽히지 않는다. 아이디/비밀번호는 다루지 않는다.
+// 브라우저가 다른 사이트의 로그인 정보(쿠키) 전송을 막는 경우에는 로그인해도 감지하지 못할 수 있다.
+const AUTH_PROBES = [
+  "https://www.nature.com/static/images/favicons/nature/favicon.ico",
+  "https://www.sciencedirect.com/favicon.ico",
+  "https://www.jstor.org/favicon.ico",
+  "https://iopscience.iop.org/favicon.ico",
+];
+let authOk = false, authChecking = false, authPoll = null;
+
+function probeImage(target) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    let done = false;
+    const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
+    img.onload = () => finish(img.naturalWidth > 0);
+    img.onerror = () => finish(false);
+    setTimeout(() => finish(false), 8000);
+    img.referrerPolicy = "no-referrer";
+    img.src = PROXY + target + "?_=" + Date.now();
+  });
+}
+
+async function checkAuth() {
+  if (authChecking) return;
+  authChecking = true;
+  let ok = false;
+  for (const target of AUTH_PROBES) {
+    if (await probeImage(target)) { ok = true; break; }
+  }
+  authChecking = false;
+  authOk = ok;
+  renderAuth();
+  if (ok && authPoll) { clearInterval(authPoll); authPoll = null; }
+}
+
+function renderAuth() {
+  // 인증 완료로 보는 경우: (1) 자동 확인에 성공했거나 (2) 오늘 로그인을 마쳤다고 사용자가 직접 확인한 경우.
+  const clicked = localStorage.getItem("authClicked") === today;
+  const confirmed = localStorage.getItem("authConfirmed") === today;
+  const ok = authOk || confirmed;
+  const top = $("loginTop");
+  top.classList.toggle("ok", ok);
+  top.textContent = ok ? "✓ 고려대 인증 완료" : "고려대 인증하기";
+  top.title = ok ? "다시 로그인하려면 누르세요. 원문이 열리지 않으면 로그인이 풀린 것입니다." : "";
+  $("authBanner").hidden = ok;
+  $("authMsgA").hidden = clicked;
+  $("authMsgB").hidden = !clicked;
+  $("authDone").hidden = !clicked;
+  $("loginBanner").textContent = clicked ? "다시 인증하기" : "고려대 인증하기";
+  $("loginBanner").className = clicked ? "btn" : "btn primary";
+}
+const refreshAuthBanner = renderAuth;
+
+function markAuth() {
+  localStorage.setItem("authClicked", today);
+  renderAuth();
+  // 로그인하고 돌아올 때까지 3분 동안 5초마다 다시 확인한다.
+  if (authPoll) clearInterval(authPoll);
+  const until = Date.now() + 180000;
+  authPoll = setInterval(() => {
+    if (Date.now() > until) { clearInterval(authPoll); authPoll = null; return; }
+    checkAuth();
+  }, 5000);
+}
+window.addEventListener("focus", checkAuth);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkAuth(); });
+
+// OpenAlex 키가 진짜인지 OpenAlex에 직접 물어본다. (검색 횟수는 차감되지 않는 한도 조회 주소를 쓴다.)
+// 결과: "ok" 유효 / "bad" 잘못된 키 / "unknown" 확인 실패(인터넷 문제 등)
+async function verifyKey(key) {
+  try {
+    const res = await fetch("https://api.openalex.org/rate-limit", { headers: { Authorization: "Bearer " + key }, cache: "no-store" });
+    if (res.ok) return "ok";
+    if (res.status === 401 || res.status === 403) return "bad";
+    return "unknown";
+  } catch (e) {
+    return "unknown";
+  }
+}
+
+function showKeyState(kind, text) {
+  const s = $("keyState");
+  s.className = "keystate" + (kind === "ok" ? " ok" : kind === "bad" ? " bad" : "");
+  s.textContent = text;
+  const b = $("saveKey");
+  b.classList.toggle("ok", kind === "ok");
+  b.textContent = kind === "ok" ? "✓ 인증 완료" : "저장";
+  b.disabled = false;
+  $("delKey").hidden = !localStorage.getItem("oaKey");
+}
+
+function maskKey(key) { return "····" + key.slice(-4); }
+
+// 입력 칸은 항상 비워 둔다. 저장된 키는 화면에 다시 보여 주지 않고 끝 4자리만 알려 준다.
+async function applyKey(key, isSaving) {
+  if (!key) {
+    showKeyState("", "저장된 키 없음 · 같은 인터넷을 쓰는 사람과 합쳐 하루 약 100번");
+    return;
+  }
+  $("saveKey").disabled = true;
+  $("saveKey").classList.remove("ok");
+  $("saveKey").textContent = "확인 중...";
+  const result = await verifyKey(key);
+  if (result === "ok") {
+    localStorage.setItem("oaKey", key);
+    $("apiKey").value = "";
+    showKeyState("ok", "✓ 인증 완료 · 저장된 키(" + maskKey(key) + ")로 검색합니다 (하루 약 1,000번)");
+  } else if (result === "bad") {
+    // 잘못된 키는 저장하지 않는다. 이미 저장돼 있던 키가 무효가 된 경우에는 지운다.
+    if (localStorage.getItem("oaKey") === key) {
+      localStorage.removeItem("oaKey");
+      showKeyState("bad", "저장돼 있던 키가 더 이상 유효하지 않아 지웠습니다. 새 키를 입력하세요.");
+    } else {
+      showKeyState("bad", "키가 올바르지 않습니다. 저장하지 않았습니다. 복사할 때 앞뒤가 잘리지 않았는지 확인하세요.");
+    }
+  } else {
+    if (isSaving) { localStorage.setItem("oaKey", key); $("apiKey").value = ""; }
+    showKeyState("", "키(" + maskKey(key) + ")가 저장돼 있지만 맞는지 확인하지 못했습니다. 인터넷 연결을 확인하세요.");
+  }
+}
+
+function el(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else node.setAttribute(k, v);
+  }
+  for (const c of children) if (c) node.append(c);
+  return node;
+}
+
+function link(label, href, primary) {
+  return el("a", { class: "btn" + (primary ? " primary" : ""), href, target: "_blank", rel: "noopener", text: label });
+}
+
+function showDirect(q) {
+  const box = $("direct");
+  box.replaceChildren();
+  let target = "";
+  const doi = q.match(DOI_RE);
+  if (/^https?:\/\//i.test(q)) target = q;
+  else if (doi) target = doiUrl(doi[0].replace(/[.,;)]+$/, ""));
+  if (!target) return false;
+  box.append(el("div", { class: "direct" },
+    el("span", { text: target }),
+    link("원문 바로 열기 (고려대 인증)", proxied(target), true)));
+  return /^https?:\/\//i.test(q) && !doi;   // 순수 URL이면 검색은 생략
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    // 클립보드 권한이 없는 브라우저용 예비 방법
+    const ta = el("textarea", { style: "position:fixed;opacity:0" });
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e2) {}
+    ta.remove();
+    return ok;
+  }
+}
+
+function card(w) {
+  const title = el("h2", { text: w.title });
+  if (w.is_oa) title.append(el("span", { class: "badge", text: "오픈액세스" }));
+
+  let authors = w.authors.slice(0, 5).join(", ");
+  if (w.authors.length > 5) authors += " 외 " + (w.authors.length - 5) + "명";
+  const meta = el("div", { class: "meta" });
+  if (authors) meta.append(authors, el("br"));
+  if (w.journal) meta.append(el("span", { class: "journal", text: w.journal }), " · ");
+  meta.append((w.year || "연도 미상") + " · 인용 " + w.cited.toLocaleString() + "회");
+
+  const node = el("div", { class: "card" }, title, meta);
+
+  if (w.abstract) {
+    const abs = el("p", { class: "abstract", text: w.abstract });
+    const more = el("button", { class: "more", type: "button", text: "초록 펼치기" });
+    more.addEventListener("click", () => {
+      const open = abs.classList.toggle("open");
+      more.textContent = open ? "초록 접기" : "초록 펼치기";
+    });
+    node.append(abs, more);
+  }
+
+  const actions = el("div", { class: "actions" });
+  const target = w.doi ? doiUrl(w.doi) : w.landing_url;
+  if (target) actions.append(link("원문 보기 (고려대 인증)", proxied(target), true));
+  if (w.oa_url) actions.append(link("무료 PDF", w.oa_url));
+  if (target) actions.append(link("인증 없이 열기", target));
+  actions.append(link("Google Scholar", scholarUrl(w.title)));
+  if (w.doi) {
+    const copy = el("button", { type: "button", text: "DOI 복사" });
+    copy.addEventListener("click", async () => {
+      copy.textContent = (await copyText(w.doi)) ? "복사됨" : "복사 실패";
+      setTimeout(() => (copy.textContent = "DOI 복사"), 1200);
+    });
+    actions.append(copy);
+  }
+  node.append(actions);
+  return node;
+}
+
+let runId = 0;
+async function run() {
+  const myRun = ++runId;
+  const status = $("status");
+  status.className = "";
+  $("results").replaceChildren();
+  $("pager").hidden = true;
+  $("guide").hidden = true;
+
+  if (showDirect(state.q)) { status.textContent = ""; return; }
+
+  status.textContent = "검색 중...";
+  try {
+    const data = await search({
+      q: state.q, page: state.page, sort: $("sort").value, scope: $("scope").value,
+      from: $("from").value.trim(), to: $("to").value.trim(), oa: $("oa").checked,
+    });
+    if (myRun !== runId) return;   // 그 사이 새 검색이 시작됐으면 이 결과는 버린다
+    if (!data.results.length) { status.textContent = "검색 결과가 없습니다."; return; }
+    const pages = Math.ceil(data.count / data.per_page);
+    status.textContent = "총 " + data.count.toLocaleString() + "건";
+    $("results").replaceChildren(...data.results.map(card));
+    $("pageinfo").textContent = data.page + " / " + pages.toLocaleString() + " 쪽";
+    $("prev").disabled = data.page <= 1;
+    $("next").disabled = data.page >= pages;
+    $("pager").hidden = pages <= 1;
+    window.scrollTo({ top: 0 });
+  } catch (err) {
+    if (myRun !== runId) return;
+    status.className = "error";
+    status.textContent = err.message || "검색에 실패했습니다.";
+  }
+}
+
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const q = $("q").value.trim();
+  if (!q) return;
+  $("q").blur();   // 화면 키보드를 내린다
+  state = { q, page: 1 };
+  run();
+});
+$("scholar").addEventListener("click", () => {
+  // "/" 로 나눈 키워드는 Google Scholar에서 모두 포함 조건이 되도록 공백으로 잇는다.
+  const q = $("q").value.split("/").map((t) => t.trim()).filter(Boolean)
+    .map((t) => (t.includes(" ") ? '"' + t + '"' : t)).join(" ");
+  window.open(q ? scholarUrl(q) : "https://scholar.google.com", "_blank", "noopener");
+});
+$("loginTop").addEventListener("click", markAuth);
+$("loginBanner").addEventListener("click", markAuth);
+refreshAuthBanner();
+checkAuth();
+$("authDone").addEventListener("click", () => { localStorage.setItem("authConfirmed", today); renderAuth(); });
+$("apiKey").value = "";
+$("saveKey").addEventListener("click", () => {
+  const v = $("apiKey").value.trim();
+  if (!v) {
+    const saved = localStorage.getItem("oaKey");
+    if (saved) applyKey(saved, false);   // 빈칸으로 누르면 저장된 키를 다시 확인만 한다
+    else showKeyState("", "키를 입력한 뒤 저장을 누르세요.");
+    return;
+  }
+  applyKey(v, true);
+});
+$("delKey").addEventListener("click", () => {
+  localStorage.removeItem("oaKey");
+  $("apiKey").value = "";
+  showKeyState("", "키를 지웠습니다 · 같은 인터넷을 쓰는 사람과 합쳐 하루 약 100번");
+});
+$("apiKey").addEventListener("input", () => {   // 새 키를 입력하기 시작하면 버튼을 다시 '저장'으로
+  $("saveKey").classList.remove("ok");
+  $("saveKey").textContent = "저장";
+});
+applyKey(localStorage.getItem("oaKey") || "", false);
+for (const id of ["sort", "oa", "scope"]) $(id).addEventListener("change", () => { if (state.q) { state.page = 1; run(); } });
+$("prev").addEventListener("click", () => { state.page--; run(); });
+$("next").addEventListener("click", () => { state.page++; run(); });
+
+// 홈 화면에 설치할 수 있게 해 주는 서비스 워커 (https 또는 localhost에서만 동작)
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
