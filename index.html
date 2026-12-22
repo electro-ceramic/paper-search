@@ -147,7 +147,8 @@
     <label>연도 <input type="number" id="from" placeholder="시작" min="1800" max="2100" inputmode="numeric"> ~ <input type="number" id="to" placeholder="끝" min="1800" max="2100" inputmode="numeric"></label>
     <label><input type="checkbox" id="oa"> 오픈액세스만</label>
   </div>
-  <p class="hint">키워드를 <b>/</b> 로 나누면 모든 키워드가 들어간 논문만 찾습니다. 예: <code>perovskite / stability / tin</code></p>
+  <p class="hint">구글 스칼라처럼 입력하세요. 뒤에 <b>//</b> 를 붙이고 키워드를 쓰면 그 키워드도 반드시 들어간 논문만 찾습니다. 예: <code>perovskite solar cell // stability // tin</code><br>
+    <code>"정확한 구문"</code> · <code>A OR B</code> 둘 중 하나 · <code>-단어</code> 제외. 검색 DB가 달라 결과 목록과 순서는 구글 스칼라와 다를 수 있습니다.</p>
 
   <div id="direct"></div>
   <div id="status"></div>
@@ -214,6 +215,52 @@ function scholarUrl(query) {
   return "https://scholar.google.com/scholar?q=" + encodeURIComponent(query);
 }
 
+// ---- 검색어 해석 (구글 스칼라 입력 방식) ----
+//   띄어쓰기 = 모두 포함 / "따옴표" = 정확한 구문 / OR 또는 | = 둘 중 하나 / -단어 = 제외
+//   검색어 // 키워드 // 키워드 = 뒤에 붙인 키워드도 반드시 포함 (여러 단어면 한 구문으로 본다)
+
+// "//" 로 나눈다. 주소(https://)의 "//" 는 나누지 않는다.
+function splitQuery(raw) {
+  const [main, ...keywords] = raw.replace(/[“”]/g, '"').replace(/:\/\//g, ":/").split("//").map((t) => t.trim());
+  return [main, ...keywords.map((k) => (/\s/.test(k) && !/"|\||\bOR\b|(^|\s)-\S/.test(k) ? '"' + k + '"' : k))].filter(Boolean);
+}
+
+// 한 부분을 OpenAlex 검색식으로 바꾼다. 스칼라처럼 OR 는 바로 옆 단어끼리만 묶는다.
+function parsePart(part) {
+  const include = [], exclude = [];
+  let joinNext = false;
+  for (const m of part.matchAll(/(-?)"([^"]*)"?|\||[^\s"|]+/g)) {
+    let token = m[0];
+    if (token === "OR" || token === "|") { joinNext = include.length > 0; continue; }
+    if (token === "AND") continue;
+    const quoted = m[2] !== undefined;
+    const negative = quoted ? m[1] === "-" : /^-[^-]/.test(token);
+    if (quoted) token = m[2];
+    else if (negative) token = token.slice(1);
+    // 검색식에서 특별한 뜻을 갖는 기호는 뺀다.
+    const words = token.replace(/[,|:()\[\]{}"*?~!&^\\\/]/g, " ").split(/\s+/)
+      .map((w) => w.replace(/^[-+]+/, "")).filter(Boolean)
+      .map((w) => (/^(AND|OR|NOT)$/.test(w) ? w.toLowerCase() : w));
+    if (!words.length) continue;
+    const text = quoted ? '"' + words.join(" ") + '"' : words.length > 1 ? "(" + words.join(" AND ") + ")" : words[0];
+    if (negative) exclude.push(text);
+    else if (joinNext) include[include.length - 1].push(text);
+    else include.push([text]);
+    joinNext = false;
+  }
+  return { include: include.map((g) => (g.length > 1 ? "(" + g.join(" OR ") + ")" : g[0])), exclude };
+}
+
+function openAlexQuery(raw) {
+  const parts = splitQuery(raw).map(parsePart);
+  const include = parts.flatMap((p) => p.include);
+  if (!include.length) return "";   // 제외할 말만 있으면 검색할 수 없다
+  return [...include, ...parts.flatMap((p) => p.exclude).map((t) => "NOT " + t)].join(" AND ");
+}
+
+// Google Scholar 버튼: 같은 조건을 스칼라 입력 형식으로 넘긴다.
+function scholarQuery(raw) { return splitQuery(raw).join(" "); }
+
 // ---- 검색 (PC판의 app.py가 하던 일을 화면에서 직접 한다) ----
 
 // OpenAlex의 역색인 형태 초록을 일반 문장으로 되돌린다.
@@ -258,9 +305,8 @@ async function search(p) {
   if (doiMatch) {
     filters.push("doi:https://doi.org/" + doiMatch[0].replace(/[.,;)]+$/, ""));
   } else {
-    // "키워드1 / 키워드2" 처럼 슬래시로 나누면 모든 키워드가 들어간 논문만 찾는다.
-    const terms = query.split("/").map((t) => t.replace(/[,|:()"]/g, " ").trim()).filter(Boolean);
-    const cleaned = terms.length > 1 ? terms.map((t) => "(" + t + ")").join(" AND ") : (terms[0] || query);
+    const cleaned = openAlexQuery(query);
+    if (!cleaned) throw new Error("검색할 단어를 입력하세요. 제외할 단어(-)만으로는 검색할 수 없습니다.");
     api.sort = SORTS[p.sort] || SORTS.relevance;
     if (p.scope === "ta") {
       filters.push("title_and_abstract.search:" + cleaned);
@@ -554,9 +600,7 @@ $("form").addEventListener("submit", (e) => {
   run();
 });
 $("scholar").addEventListener("click", () => {
-  // "/" 로 나눈 키워드는 Google Scholar에서 모두 포함 조건이 되도록 공백으로 잇는다.
-  const q = $("q").value.split("/").map((t) => t.trim()).filter(Boolean)
-    .map((t) => (t.includes(" ") ? '"' + t + '"' : t)).join(" ");
+  const q = scholarQuery($("q").value);
   window.open(q ? scholarUrl(q) : "https://scholar.google.com", "_blank", "noopener");
 });
 $("loginTop").addEventListener("click", markAuth);
